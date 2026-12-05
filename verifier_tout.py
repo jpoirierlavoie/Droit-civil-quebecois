@@ -99,6 +99,7 @@ NOMS_OUTILS_ATTENDUS = {
         "taux_boc_rates",
         "indice_ipc",
         "loyer_tal",
+        "prescription_recours",
     ],
 }
 
@@ -141,6 +142,7 @@ class MockMcpServer:
             "new_expenses[].label",
             "aid_variations[].label",
         },
+        "prescription_recours": {"code", "query"},
     }
 
     _BOC_SERIES_BOUNDS: Dict[str, Tuple[str, str, int]] = {
@@ -1100,6 +1102,59 @@ class MockMcpServer:
                         "unit_type": {"type": "string", "enum": ["all", "bachelor", "one_bedroom", "two_bedroom", "three_bedroom"]},
                     },
                     "required": ["mode"],
+                    "additionalProperties": False,
+                },
+            }
+            tools["prescription_recours"] = {
+                "name": "prescription_recours",
+                "description": (
+                    "Taxonomie indicative et hors ligne des actions en justice et délais en droit québécois "
+                    "(20 catégories, 142 recours nommés, règles transversales d'instance, pistes vers lois, "
+                    "textes hors corpus et drapeau hors périmètre civil). Ne remplace jamais la lecture du texte officiel."
+                ),
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "code": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 16,
+                            "description": "Code exact d'une sous-catégorie (p. ex. 'CON-07', 'COR-06', 'TRN-01') ou préfixe de catégorie à 3 lettres (p. ex. 'CON', 'RCV', 'TRV'). Insensible à la casse.",
+                        },
+                        "query": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 200,
+                            "description": "Recherche par mots-clés juridiques abstraits en français ou en anglais (p. ex. 'vice caché', 'latent defect', 'paulienne', 'administrateur salaires', '1739', 'congédiement'). Ne jamais inclure de noms de clients ni de faits confidentiels.",
+                        },
+                        "category": {
+                            "type": "string",
+                            "enum": [
+                                "REC", "CON", "RCV", "RES", "GAG", "IMM", "CST", "COR", "HYP", "FAI",
+                                "FAM", "SUC", "DEC", "CJP", "INJ", "EXE", "TRN", "ADM", "TRV", "APP",
+                            ],
+                            "description": "Filtrer sur l'une des 20 catégories de recours (REC, CON, RCV, RES, GAG, IMM, CST, COR, HYP, FAI, FAM, SUC, DEC, CJP, INJ, EXE, TRN, ADM, TRV, APP).",
+                        },
+                        "delai_type": {
+                            "type": "string",
+                            "enum": ["tous", "prescription", "decheance", "avis_prealable", "imprescriptible"],
+                            "description": "Filtrer selon la nature du délai ('tous' par défaut ; 'decheance' regroupe les déchéances strictes et les délais de rigueur relevables ou à qualification débattue).",
+                        },
+                        "include_hors_litige_civil": {
+                            "type": "boolean",
+                            "description": "Inclure les entrées de droit familial (FAM-01..07, APP-06) et pénal (APP-07) marquées hors_perimetre_litige_civil=true (défaut true ; passer false pour restreindre au litige civil, commercial, administratif et du travail).",
+                        },
+                        "include_transversales": {
+                            "type": "boolean",
+                            "description": "Inclure dans la réponse les 3 règles procédurales transversales (art. 2892 C.c.Q., art. 107 al. 3 et 173 C.p.c.) et les 10 étiquettes transversales (535.1 C.p.c., partie municipale, action collective, etc.). Toujours inclus en mode aperçu sans filtre.",
+                        },
+                        "limit": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50,
+                            "description": "Nombre maximal de fiches de recours retournées lors d'une recherche (1 à 50, défaut 15).",
+                        },
+                    },
                     "additionalProperties": False,
                 },
             }
@@ -2541,7 +2596,14 @@ class MockMcpServer:
                 amt = item.get("amount", 15)
                 unit = item.get("unit", "days")
                 direction = item.get("direction", "forward")
-                raw_due = shifted_start + datetime.timedelta(days=amt)
+                if unit == "years":
+                    sign = -1 if direction == "backward" else 1
+                    try:
+                        raw_due = shifted_start.replace(year=shifted_start.year + sign * amt)
+                    except ValueError:
+                        raw_due = shifted_start.replace(year=shifted_start.year + sign * amt, day=28)
+                else:
+                    raw_due = shifted_start + datetime.timedelta(days=amt)
                 due = raw_due
                 hops = []
                 while due.weekday() >= 5:
@@ -3982,6 +4044,298 @@ class MockMcpServer:
                 },
             }
 
+        elif tool_name == "prescription_recours":
+            all_cats = (
+                ("REC", "Recouvrement et sûretés mobilières"),
+                ("CON", "Contrats, obligations et vices cachés"),
+                ("RCV", "Responsabilité civile extracontractuelle"),
+                ("RES", "Restitution, enrichissement injustifié et quasi-contrats"),
+                ("GAG", "Louage résidentiel (TAL) et bail commercial"),
+                ("IMM", "Droit des biens et immobilier"),
+                ("CST", "Construction et hypothèque légale"),
+                ("COR", "Droit corporatif, sociétés et dirigeants"),
+                ("HYP", "Hypothèques, priorités et recours hypothécaires"),
+                ("FAI", "Faillite, insolvabilité et action paulienne"),
+                ("FAM", "Droit familial (triage et renvoi sauf FAM-08)"),
+                ("SUC", "Successions et libéralités"),
+                ("DEC", "Recours déclaratoires et nullités"),
+                ("CJP", "Révision et contrôle judiciaire (C.p.c.)"),
+                ("INJ", "Injonctions et ordonnances provisoires"),
+                ("EXE", "Exécution des jugements et outrage"),
+                ("TRN", "Transport terrestre, maritime et aérien"),
+                ("ADM", "Droit municipal, fiscal et administratif"),
+                ("TRV", "Droit du travail et SST"),
+                ("APP", "Appels et rétractation"),
+            )
+            mock_recours = [
+                {
+                    "code": "CON-07",
+                    "categorie": "CON",
+                    "intitule_fr": "Vices cachés (garantie de qualité)",
+                    "mots_cles": ["vice caché", "garantie de qualité", "dénonciation écrite", "latent defect", "1726", "1739"],
+                    "nature": "personnelle",
+                    "fondement_regime": "contractuel",
+                    "resultat": "condamnation",
+                    "ref_fondement_fr": "1726-1731 C.c.Q.; dommages : 1728 C.c.Q.; consommation : 38, 53 L.p.c.",
+                    "delai_resume_fr": "3 ans (prescription) + dénonciation écrite dans un délai raisonnable (avis préalable)",
+                    "delai_types": ["prescription", "avis_prealable"],
+                    "point_depart_et_pieges_fr": "Découverte graduelle ou appréciable du vice (art. 2925, 2926 C.c.Q.); dénonciation écrite dans un délai raisonnable (art. 1739 C.c.Q.).",
+                    "ref_delai_fr": "1739, 2925 C.c.Q.",
+                    "regimes_calendrier_suggere": ["qc_prescription"],
+                    "pistes_lois": [
+                        {"law": "ccq", "domain": "core", "articles": ["1726", "1728", "1729", "1730", "1731", "1739"], "role": "les_deux"},
+                        {"law": "ccq", "domain": "core", "articles": ["2925", "2926"], "role": "delai"},
+                        {"law": "p-40.1", "domain": "core", "articles": ["38", "53"], "role": "fondement"},
+                    ],
+                    "hors_corpus_lois": [],
+                    "hors_perimetre_litige_civil": False,
+                    "arrets_cles": [],
+                },
+                {
+                    "code": "RCV-05",
+                    "categorie": "RCV",
+                    "intitule_fr": "Diffamation (atteinte à la réputation)",
+                    "mots_cles": ["diffamation", "réputation", "libelle", "presse", "defamation", "2929"],
+                    "nature": "personnelle",
+                    "fondement_regime": "extracontractuel",
+                    "resultat": "condamnation",
+                    "ref_fondement_fr": "1457 C.c.Q.; 4 Charte; Loi sur la presse (RLRQ, c. P-19)",
+                    "delai_resume_fr": "1 an (prescription) — 3 mois et avis préalable 10 jours si journal (Loi sur la presse)",
+                    "delai_types": ["prescription", "avis_prealable", "decheance"],
+                    "point_depart_et_pieges_fr": "Connaissance de la diffusion par la personne visée (art. 2929 C.c.Q.).",
+                    "ref_delai_fr": "2929 C.c.Q.; 2-3 Loi sur la presse",
+                    "regimes_calendrier_suggere": ["qc_prescription"],
+                    "pistes_lois": [
+                        {"law": "ccq", "domain": "core", "articles": ["1457", "2929"], "role": "les_deux"},
+                        {"law": "c-12", "domain": "core", "articles": ["4", "49"], "role": "fondement"},
+                    ],
+                    "hors_corpus_lois": ["Loi sur la presse (RLRQ, c. P-19), art. 2-3"],
+                    "hors_perimetre_litige_civil": False,
+                    "arrets_cles": [],
+                },
+                {
+                    "code": "FAM-01",
+                    "categorie": "FAM",
+                    "intitule_fr": "Divorce, séparation de corps, dissolution d'union civile",
+                    "mots_cles": ["divorce", "séparation de corps", "union civile", "legal separation"],
+                    "nature": "etat_ou_statutaire",
+                    "fondement_regime": "legal_statutaire",
+                    "resultat": "constitutif_extinctif",
+                    "ref_fondement_fr": "8 Loi sur le divorce; 493 s., 521.12 s. C.c.Q.",
+                    "delai_resume_fr": "Imprescriptible (aucun délai extinctif)",
+                    "delai_types": ["imprescriptible"],
+                    "point_depart_et_pieges_fr": "Hors périmètre rédactionnel du greffon civil/commercial.",
+                    "ref_delai_fr": "8 Loi sur le divorce; 493 s. C.c.Q.",
+                    "regimes_calendrier_suggere": ["qc_prescription"],
+                    "pistes_lois": [
+                        {"law": "ca-d-3.4", "domain": "core", "articles": ["8"], "role": "fondement"},
+                        {"law": "ccq", "domain": "core", "articles": ["493", "521.12"], "role": "fondement"},
+                    ],
+                    "hors_corpus_lois": [],
+                    "hors_perimetre_litige_civil": True,
+                    "arrets_cles": [],
+                },
+                {
+                    "code": "TRV-01",
+                    "categorie": "TRV",
+                    "intitule_fr": "Congédiement sans cause juste et suffisante (L.n.t. 124)",
+                    "mots_cles": ["congédiement", "article 124", "normes du travail", "unjust dismissal"],
+                    "nature": "etat_ou_statutaire",
+                    "fondement_regime": "legal_statutaire",
+                    "resultat": "constitutif_extinctif",
+                    "ref_fondement_fr": "124-128 Loi sur les normes du travail",
+                    "delai_resume_fr": "45 jours (de rigueur / déchéance)",
+                    "delai_types": ["decheance"],
+                    "point_depart_et_pieges_fr": "Délai strict de 45 jours du congédiement (art. 124 al. 2 L.n.t., silo 'travail').",
+                    "ref_delai_fr": "124 al. 2 L.n.t.",
+                    "regimes_calendrier_suggere": ["qc_li"],
+                    "pistes_lois": [
+                        {"law": "n-1.1", "domain": "travail", "articles": ["124", "126", "128"], "role": "les_deux"},
+                    ],
+                    "hors_corpus_lois": [],
+                    "hors_perimetre_litige_civil": False,
+                    "arrets_cles": [],
+                },
+            ]
+            regles_trans = [
+                {
+                    "code": "TRANS-2892",
+                    "titre_fr": "Signification dans les 60 jours suivant l'expiration",
+                    "resume_fr": "Le dépôt interrompt la prescription à condition de signifier dans les 60 jours suivant l'expiration du délai.",
+                    "reference_fr": "2892 C.c.Q.",
+                    "delai": "60 jours",
+                    "pistes_lois": [{"law": "ccq", "domain": "core", "articles": ["2892"], "role": "delai"}],
+                }
+            ]
+            etiq_trans = [
+                {
+                    "code": "ETIQ-535-1",
+                    "titre_fr": "Procédure simplifiée C.Q. (< 100 000 $)",
+                    "note_fr": "Régime simplifié particulier sans protocole de l'instance.",
+                    "pistes_lois": [{"law": "cpc", "domain": "core", "articles": ["35", "535.1", "535.2"], "role": "fondement"}],
+                }
+            ]
+            def _make_recours_gardes(entries_list: List[Dict[str, Any]], r_mode: str, inc_hors: bool) -> List[Dict[str, str]]:
+                g = [{"code": "RECOURS_INDICATIF_VERIFIER_LOIS", "message": "Taxonomie indicative uniquement : vérifier la qualification et le délai directement via lois et juris."}]
+                has_dec = any(
+                    any(dt in ("decheance", "decheance_relevable_ou_qualif_debattue", "avis_prealable") for dt in e["delai_types"])
+                    for e in entries_list
+                )
+                if has_dec or r_mode == "apercu":
+                    g.append({"code": "RECOURS_DECHEANCE_OU_AVIS_PREALABLE", "message": "Présence d'une déchéance stricte ou d'un avis préalable."})
+                if any(e["hors_corpus_lois"] for e in entries_list):
+                    g.append({"code": "RECOURS_LOI_HORS_CORPUS_MCP_LOIS", "message": "Une ou plusieurs lois citées ne figurent pas au corpus de lois."})
+                if any(e["hors_perimetre_litige_civil"] for e in entries_list) or (r_mode == "apercu" and inc_hors):
+                    g.append({"code": "RECOURS_HORS_PERIMETRE_LITIGE_CIVIL", "message": "Recours hors périmètre rédactionnel du greffon civil/commercial (triage et renvoi uniquement)."})
+                return g
+
+            def _matches_delai(entry_obj: Dict[str, Any], d_filter: str) -> bool:
+                if d_filter == "tous":
+                    return True
+                if d_filter == "decheance":
+                    return "decheance" in entry_obj["delai_types"] or "decheance_relevable_ou_qualif_debattue" in entry_obj["delai_types"]
+                return d_filter in entry_obj["delai_types"]
+
+            raw_code = str(args["code"]).strip().upper() if args.get("code") is not None else None
+            raw_query = str(args["query"]).strip() if args.get("query") is not None else None
+            delai_filter = str(args.get("delai_type") or "tous")
+            include_hors = args.get("include_hors_litige_civil", True) is not False
+            include_trans = bool(args.get("include_transversales", False))
+            limit = int(args.get("limit") or 15)
+            eff_cat = args.get("category")
+            cat_codes_set = {c[0] for c in all_cats}
+            prov_obj = {
+                "source": "Taxonomie des actions en justice et délais — Droit québécois (C.c.Q., C.p.c., lois particulières québécoises et fédérales)",
+                "verified_at": "2026-12-04",
+                "table_version": "1.2-mcp",
+            }
+            cat_summary = [
+                {
+                    "code": c_code,
+                    "titre_fr": c_title,
+                    "fondement_transversal_fr": "Textes consolidés applicables",
+                    "note_fr": "",
+                    "count": 1,
+                    "hors_perimetre_litige_civil_count": 1 if c_code == "FAM" else 0,
+                }
+                for c_code, c_title in all_cats
+                if (include_hors or c_code != "FAM") and (eff_cat is None or c_code == eff_cat)
+            ]
+            if raw_code is not None:
+                if raw_code in cat_codes_set:
+                    if eff_cat is not None and eff_cat != raw_code:
+                        return {"isError": True, "content": [{"type": "text", "text": f"Paramètres contradictoires : '{raw_code}' vs '{eff_cat}'."}]}
+                    eff_cat = raw_code
+                else:
+                    found_entry = next((r for r in mock_recours if r["code"] == raw_code), None)
+                    if found_entry is None:
+                        return {"isError": True, "content": [{"type": "text", "text": f"Code de recours introuvable : « {raw_code} »."}]}
+                    if eff_cat is not None and eff_cat != found_entry["categorie"]:
+                        return {"isError": True, "content": [{"type": "text", "text": f"Paramètres contradictoires : '{raw_code}' appartient à '{found_entry['categorie']}'."}]}
+                    if not include_hors and found_entry["hors_perimetre_litige_civil"]:
+                        return {"isError": True, "content": [{"type": "text", "text": f"Le recours « {raw_code} » est marqué hors_perimetre_litige_civil=true et a été exclu."}]}
+                    if not _matches_delai(found_entry, delai_filter):
+                        return {"isError": True, "content": [{"type": "text", "text": f"Le recours « {raw_code} » ne correspond pas au filtre delai_type='{delai_filter}'."}]}
+                    fiche_cats = [c for c in cat_summary if c["code"] == found_entry["categorie"]]
+                    return {
+                        "content": [{"type": "text", "text": f"Fiche de recours {found_entry['code']} — {found_entry['intitule_fr']}"}],
+                        "structuredContent": {
+                            "mode": "fiche",
+                            "filters": {
+                                "code": found_entry["code"],
+                                "query": raw_query,
+                                "category": eff_cat,
+                                "delai_type": delai_filter,
+                                "include_hors_litige_civil": include_hors,
+                                "include_transversales": include_trans,
+                                "limit": limit,
+                            },
+                            "total_matching": 1,
+                            "returned_count": 1,
+                            "categories_summary": fiche_cats,
+                            "results": [found_entry],
+                            "regles_transversales_instance": regles_trans if include_trans else [],
+                            "etiquettes_transversales": etiq_trans if include_trans else [],
+                            "provenance": prov_obj,
+                            "gardes": _make_recours_gardes([found_entry], "fiche", include_hors),
+                        },
+                    }
+
+            if raw_code is None and raw_query is None and eff_cat is None and delai_filter == "tous":
+                vis = [r for r in mock_recours if include_hors or not r["hors_perimetre_litige_civil"]]
+                return {
+                    "content": [{"type": "text", "text": f"Taxonomie des actions en justice et délais du Québec — {len(cat_summary)} catégories (142 recours répertoriés)"}],
+                    "structuredContent": {
+                        "mode": "apercu",
+                        "filters": {
+                            "code": None,
+                            "query": None,
+                            "category": None,
+                            "delai_type": "tous",
+                            "include_hors_litige_civil": include_hors,
+                            "include_transversales": True,
+                            "limit": limit,
+                        },
+                        "total_matching": 142 if include_hors else 133,
+                        "returned_count": 0,
+                        "categories_summary": cat_summary,
+                        "results": [],
+                        "regles_transversales_instance": regles_trans,
+                        "etiquettes_transversales": etiq_trans,
+                        "provenance": prov_obj,
+                        "gardes": _make_recours_gardes(vis, "apercu", include_hors),
+                    },
+                }
+
+            cands = [
+                r for r in mock_recours
+                if (include_hors or not r["hors_perimetre_litige_civil"])
+                and (eff_cat is None or r["categorie"] == eff_cat)
+                and _matches_delai(r, delai_filter)
+            ]
+            if raw_query is not None:
+                q_fold = "".join(
+                    ch for ch in unicodedata.normalize("NFD", raw_query.lower())
+                    if unicodedata.category(ch) != "Mn"
+                )
+                q_toks = [t for t in re.split(r"[^a-z0-9]+", q_fold) if t]
+                if not q_toks:
+                    return {"isError": True, "content": [{"type": "text", "text": "Le paramètre « query » doit contenir au moins un mot-clé alphanumérique."}]}
+                cands = [
+                    r for r in cands
+                    if any(
+                        tok in "".join(
+                            ch for ch in unicodedata.normalize("NFD", (r["code"] + " " + r["intitule_fr"] + " " + " ".join(r["mots_cles"]) + " " + r["ref_fondement_fr"]).lower())
+                            if unicodedata.category(ch) != "Mn"
+                        )
+                        for tok in q_toks
+                    )
+                ]
+            sliced = cands[:limit]
+            return {
+                "content": [{"type": "text", "text": f"Résultats de recherche ({len(sliced)} affiché(s) sur {len(cands)} correspondant(s))"}],
+                "structuredContent": {
+                    "mode": "recherche",
+                    "filters": {
+                        "code": raw_code,
+                        "query": raw_query,
+                        "category": eff_cat,
+                        "delai_type": delai_filter,
+                        "include_hors_litige_civil": include_hors,
+                        "include_transversales": include_trans,
+                        "limit": limit,
+                    },
+                    "total_matching": len(cands),
+                    "returned_count": len(sliced),
+                    "categories_summary": cat_summary,
+                    "results": sliced,
+                    "regles_transversales_instance": regles_trans if include_trans else [],
+                    "etiquettes_transversales": etiq_trans if include_trans else [],
+                    "provenance": prov_obj,
+                    "gardes": _make_recours_gardes(sliced, "recherche", include_hors),
+                },
+            }
+
         return {"content": [{"type": "text", "text": "OK"}]}
 
 
@@ -4072,10 +4426,10 @@ def probe_live_readiness(timeout: float = 2.0) -> Tuple[bool, str]:
             data = json.loads(resp.read().decode("utf-8"))
             tools = data.get("tools", [])
             version = data.get("version", "0.0.0")
-            if len(tools) < 15:
+            if len(tools) < 16:
                 return False, (
                     f"Serveur MCP-Outils distant en retard de synchronisation : "
-                    f"version {version} exposant {len(tools)} outils (attendu >= 15 outils pour v3.0.0+)."
+                    f"version {version} exposant {len(tools)} outils (attendu >= 16 outils pour v3.1.0+)."
                 )
     except Exception as exc:
         return False, f"MCP-Outils injoignable : {exc}"
@@ -4122,7 +4476,7 @@ def probe_live_readiness(timeout: float = 2.0) -> Tuple[bool, str]:
     except Exception as exc:
         return False, f"Outils distant non accessible ou rejet d'authentification : {exc}"
 
-    return True, f"Tous les serveurs distants sont opérationnels, authentifiés et synchronisés (v{VERSION_ATTENDUE} / 37 outils)."
+    return True, f"Tous les serveurs distants sont opérationnels, authentifiés et synchronisés (v{VERSION_ATTENDUE} / 38 outils)."
 
 
 class UnifiedMcpClient:
@@ -4468,7 +4822,7 @@ def run_tier_1_tests(
             res = client.call_rpc(srv_key, "tools/list")
             tools = res.get("result", {}).get("tools", [])
             discovered_tools[srv_key] = tools
-            exp_count = {"lois": 10, "juris": 12, "outils": 15}[srv_key]
+            exp_count = {"lois": 10, "juris": 12, "outils": 16}[srv_key]
             cnt_ok = len(tools) == exp_count
             elapsed = (time.perf_counter() - t0) * 1000
             add_result(
@@ -4502,15 +4856,15 @@ def run_tier_1_tests(
                 if t_name in all_tools_set:
                     duplicates.append(t_name)
                 all_tools_set.add(t_name)
-        total_ok = len(all_tools_set) == 37 and len(duplicates) == 0
+        total_ok = len(all_tools_set) == 38 and len(duplicates) == 0
         elapsed = (time.perf_counter() - t0) * 1000
         add_result(
-            "T1.3.total_37_tools",
-            "Catalogue total de exactement 37 outils distincts",
+            "T1.3.total_38_tools",
+            "Catalogue total de exactement 38 outils distincts",
             "all",
             total_ok,
             elapsed,
-            f"Total {len(all_tools_set)}/37, doublons : {duplicates}" if not total_ok else None,
+            f"Total {len(all_tools_set)}/38, doublons : {duplicates}" if not total_ok else None,
         )
 
     t0 = time.perf_counter()
@@ -4575,6 +4929,7 @@ def run_tier_1_tests(
         "taux_",
         "indice_",
         "loyer_",
+        "prescription_",
     )
     outils_bad_prefix = [
         t.get("name", "") for t in discovered_tools.get("outils", [])
@@ -4583,7 +4938,7 @@ def run_tier_1_tests(
     elapsed = (time.perf_counter() - t0) * 1000
     add_result(
         "T1.3.prefix_outils",
-        "Préfixes sectoriels autorisés sur les 15 outils Outils",
+        "Préfixes sectoriels autorisés sur les 16 outils Outils",
         "outils",
         len(outils_bad_prefix) == 0,
         elapsed,
@@ -4786,7 +5141,7 @@ def run_tier_2_tests(client: UnifiedMcpClient, target_server: str) -> List[TestR
                 "outils",
                 path="/mcp",
                 method="POST",
-                body_data=b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"3.5.0"}}}',
+                body_data=b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"3.6.0"}}}',
                 auth_token="OMIT",
             )
             st_bad, hdrs_bad, _ = client.send_http(
@@ -5620,6 +5975,11 @@ def run_tier_2_tests(client: UnifiedMcpClient, target_server: str) -> List[TestR
                 ("loyer_tal", {"mode": "schl", "cmhc_geo": "Montréal", "year": 2027}),
                 ("loyer_tal", {"mode": "schl", "cmhc_geo": "Atlantis"}),
                 ("indice_ipc", {"geo": "quebec", "product": "all_items", "period": "2030-01"}),
+                ("prescription_recours", {"code": "   "}),
+                ("prescription_recours", {"query": "x"}),
+                ("prescription_recours", {"limit": 0}),
+                ("prescription_recours", {"limit": 51}),
+                ("prescription_recours", {"bogus": True}),
             ]
             failed_probes = []
             for tname, targs in neg_probes:
@@ -5682,8 +6042,8 @@ def run_tier_3_tests(
             for tid, name, srv in [
                 ("T3.2.1", "Partition du cache Législation sur disque (10 outils)", "lois"),
                 ("T3.2.2", "Partition du cache Jurisprudence sur disque (12 outils)", "juris"),
-                ("T3.2.3", "Partition du cache Outils sur disque (15 outils)", "outils"),
-                ("T3.2.4", "Intégrité approfondie des 37 schémas d'outils sur disque", "all"),
+                ("T3.2.3", "Partition du cache Outils sur disque (16 outils)", "outils"),
+                ("T3.2.4", "Intégrité approfondie des 38 schémas d'outils sur disque", "all"),
                 ("T3.2.5", "Présence et conformité de instructions.md sur disque", "all"),
             ]:
                 add_result(tid, name, srv, False, 0.0, f"Cache absent dans {antigravity_mcp_base}")
@@ -5692,7 +6052,7 @@ def run_tier_3_tests(
                 ("T3.2.1", "Partition du cache Législation sur disque (ignoré : cache Antigravity absent hors local)", "lois"),
                 ("T3.2.2", "Partition du cache Jurisprudence sur disque (ignoré : cache Antigravity absent hors local)", "juris"),
                 ("T3.2.3", "Partition du cache Outils sur disque (ignoré : cache Antigravity absent hors local)", "outils"),
-                ("T3.2.4", "Intégrité approfondie des 37 schémas (ignoré : cache Antigravity absent hors local)", "all"),
+                ("T3.2.4", "Intégrité approfondie des 38 schémas (ignoré : cache Antigravity absent hors local)", "all"),
                 ("T3.2.5", "Présence instructions.md (ignoré : cache Antigravity absent hors local)", "all"),
             ]:
                 add_result(tid, name, srv, True, 0.0, None, skipped=True)
@@ -5738,15 +6098,15 @@ def run_tier_3_tests(
         t0 = time.perf_counter()
         out_tools = list(out_dir.glob("*.json")) if out_dir.is_dir() else []
         out_names = {f.stem for f in out_tools}
-        c_out_ok = (len(out_tools) == 15) and (out_names == set(NOMS_OUTILS_ATTENDUS["outils"]))
+        c_out_ok = (len(out_tools) == 16) and (out_names == set(NOMS_OUTILS_ATTENDUS["outils"]))
         elapsed = (time.perf_counter() - t0) * 1000
         add_result(
             "T3.2.3",
-            "Partition du cache Outils sur disque (exactement 15 outils sur 6 familles)",
+            "Partition du cache Outils sur disque (exactement 16 outils sur 7 familles)",
             "outils",
             c_out_ok,
             elapsed,
-            f"Trouvé {len(out_tools)} fichiers au lieu de 15 dans {out_dir}" if not c_out_ok else None,
+            f"Trouvé {len(out_tools)} fichiers au lieu de 16 dans {out_dir}" if not c_out_ok else None,
         )
 
         t0 = time.perf_counter()
@@ -5790,15 +6150,15 @@ def run_tier_3_tests(
                 except Exception as ex:
                     schema_errs.append(f"{srv_name}/{json_file.name} erreur JSON: {ex}")
 
-        t324_ok = (total_inspected == 37) and (len(schema_errs) == 0)
+        t324_ok = (total_inspected == 38) and (len(schema_errs) == 0)
         elapsed = (time.perf_counter() - t0) * 1000
         add_result(
             "T3.2.4",
-            "Intégrité approfondie des 37 schémas d'outils sur disque (descriptions et items)",
+            "Intégrité approfondie des 38 schémas d'outils sur disque (descriptions et items)",
             "all",
             t324_ok,
             elapsed,
-            "; ".join(schema_errs[:5]) + (f" (+{len(schema_errs)-5} erreurs)" if len(schema_errs) > 5 else "") if schema_errs else (None if total_inspected == 37 else f"Inspecté {total_inspected}/37 schémas"),
+            "; ".join(schema_errs[:5]) + (f" (+{len(schema_errs)-5} erreurs)" if len(schema_errs) > 5 else "") if schema_errs else (None if total_inspected == 38 else f"Inspecté {total_inspected}/38 schémas"),
         )
 
         t0 = time.perf_counter()
@@ -6215,6 +6575,86 @@ def run_tier_3_tests(
         except Exception as ex:
             elapsed = (time.perf_counter() - t0) * 1000
             add_result("T3.3.8", "Contrat GLEIF & RQA inversé", "outils", False, elapsed, str(ex))
+
+    if target_server in ("all", "outils"):
+        t0 = time.perf_counter()
+        try:
+            con07 = client.call_tool("outils", "prescription_recours", {"code": "CON-07"})
+            con07_sc = con07.get("structuredContent") or {}
+            con07_res = (con07_sc.get("results") or [{}])[0]
+            con07_gardes = {g.get("code") for g in (con07_sc.get("gardes") or [])}
+            ccq_piste = next((p for p in (con07_res.get("pistes_lois") or []) if p.get("law") == "ccq"), {})
+
+            lois_ok = True
+            if target_server == "all":
+                art_num = (ccq_piste.get("articles") or ["1726"])[0]
+                art_res = client.call_tool("lois", "get_article", {"law": ccq_piste.get("law", "ccq"), "article": art_num})
+                art_txt = (art_res.get("content") or [{}])[0].get("text", "")
+                lois_ok = "1726" in art_txt or "garant" in art_txt.lower() or "vice" in art_txt.lower()
+
+            reg_cal = (con07_res.get("regimes_calendrier_suggere") or ["qc_prescription"])[0]
+            cal_res = client.call_tool(
+                "outils",
+                "calendrier_deadlines",
+                {
+                    "event_date": "2023-11-21",
+                    "regime": reg_cal,
+                    "deadlines": [{"label": "Prescription CON-07", "amount": 3, "unit": "years"}],
+                },
+            )
+            cal_sc = cal_res.get("structuredContent") or {}
+            cal_eff = ((cal_sc.get("results") or [{}])[0]).get("effective_date")
+
+            rcv05 = client.call_tool("outils", "prescription_recours", {"code": "RCV-05"})
+            rcv05_sc = rcv05.get("structuredContent") or {}
+            rcv05_res = (rcv05_sc.get("results") or [{}])[0]
+            rcv05_gardes = {g.get("code") for g in (rcv05_sc.get("gardes") or [])}
+
+            fam_excl = client.call_tool(
+                "outils",
+                "prescription_recours",
+                {"query": "divorce", "include_hors_litige_civil": False},
+            )
+            fam_excl_sc = fam_excl.get("structuredContent") or {}
+
+            fam01 = client.call_tool(
+                "outils",
+                "prescription_recours",
+                {"code": "FAM-01", "include_hors_litige_civil": True},
+            )
+            fam01_sc = fam01.get("structuredContent") or {}
+            fam01_res = (fam01_sc.get("results") or [{}])[0]
+            fam01_gardes = {g.get("code") for g in (fam01_sc.get("gardes") or [])}
+
+            ok = (
+                con07_sc.get("mode") == "fiche"
+                and con07_res.get("code") == "CON-07"
+                and "1739" in (ccq_piste.get("articles") or [])
+                and "qc_prescription" in (con07_res.get("regimes_calendrier_suggere") or [])
+                and "RECOURS_INDICATIF_VERIFIER_LOIS" in con07_gardes
+                and "RECOURS_DECHEANCE_OU_AVIS_PREALABLE" in con07_gardes
+                and lois_ok
+                and cal_eff == "2026-11-23"
+                and bool(rcv05_res.get("hors_corpus_lois"))
+                and "RECOURS_LOI_HORS_CORPUS_MCP_LOIS" in rcv05_gardes
+                and fam_excl_sc.get("total_matching") == 0
+                and fam01_res.get("hors_perimetre_litige_civil") is True
+                and "RECOURS_HORS_PERIMETRE_LITIGE_CIVIL" in fam01_gardes
+            )
+            elapsed = (time.perf_counter() - t0) * 1000
+            add_result(
+                "T3.3.9",
+                "Contrat Recours -> Législation -> Calendrier (prescription_recours + pistes_lois + gardes)",
+                "outils" if target_server == "outils" else "all",
+                ok,
+                elapsed,
+                None if ok else f"con07={con07_sc}, cal={cal_sc}, rcv05={rcv05_sc}, fam_excl={fam_excl_sc}, fam01={fam01_sc}",
+            )
+        except ConnectionError:
+            raise
+        except Exception as ex:
+            elapsed = (time.perf_counter() - t0) * 1000
+            add_result("T3.3.9", "Contrat Recours -> Législation -> Calendrier", "outils", False, elapsed, str(ex))
 
     if include_static_verifier:
         clean_run, elapsed, err_msg = _run_static_verifier(repo_root)
@@ -6746,7 +7186,7 @@ def format_report_terminal(
         by_tier.setdefault(r.tier, []).append(r)
 
     tier_names = {
-        1: "Palier 1 : Couverture fonctionnelle (Manifestes, Handshakes, 37 outils)",
+        1: "Palier 1 : Couverture fonctionnelle (Manifestes, Handshakes, 38 outils)",
         2: "Palier 2 : Limites & Négatifs (Auth 401/404, Headers, JSON-RPC, Schémas)",
         3: "Palier 3 : Compatibilité inter-plateformes (Claude, Gemini, Antigravity)",
         4: "Palier 4 : Scénarios réels de litige civil québécois (Workflows)",

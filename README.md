@@ -1,4 +1,4 @@
-# Droit civil québécois (`v3.5.0`)
+# Droit civil québécois (`v3.6.0`)
 
 <img src="assets/logo.svg" alt="Fleur de lys — Droit civil québécois" width="68" height="68" align="right" />
 
@@ -8,15 +8,15 @@
 
 Greffon ouvert (licence Apache-2.0) pour le **litige civil et commercial québécois** *(hors droit familial et droit criminel)*, compatible avec Claude (Claude Code, Claude Desktop, `claude.ai` / Claude Research), Google Antigravity, Gemini CLI, Gemini App / Vertex AI et Gemini API Deep Research.
 
-Il réunit **10 compétences** (5 listes de contrôle par phase du dossier et 5 services transversaux), **60 feuilles de référence**, **6 sous-agents de contre-épreuve sans contexte** (`agents/`), **4 scripts Python locaux** (bibliothèque standard uniquement) et **3 connecteurs MCP spécialisés** (`lois`, `juris`, `outils` — 37 outils officiels) adossés au portail [`acces.poirierlavoie.ca`](https://acces.poirierlavoie.ca) ([`MCP-Acces`](https://github.com/jpoirierlavoie/MCP-Acces)).
+Il réunit **10 compétences** (5 listes de contrôle par phase du dossier et 5 services transversaux), **60 feuilles de référence**, **6 sous-agents de contre-épreuve sans contexte** (`agents/`), **4 scripts Python locaux** (bibliothèque standard uniquement) et **3 connecteurs MCP spécialisés** (`lois`, `juris`, `outils` — 38 outils officiels) adossés au portail [`acces.poirierlavoie.ca`](https://acces.poirierlavoie.ca) ([`MCP-Acces`](https://github.com/jpoirierlavoie/MCP-Acces)).
 
-> **In English:** Open-source (`Apache-2.0`) plugin for **Québec civil and commercial litigation** *(excluding family and criminal law)* across **Claude** and **Gemini / Antigravity**. It bundles 10 litigation skills, 60 reference sheets, 6 stateless Goldfish review personas (`agents/`), 4 standard-library Python verification scripts, and 3 MCP connectors (`lois`, `juris`, `outils` — 37 tools). All three connectors (`lois`, `juris`, and `outils`) are available free of charge to active Barreau du Québec members via [`acces.poirierlavoie.ca`](https://acces.poirierlavoie.ca); a personal CanLII API key (BYOK) is optional at sign-up and required only for live `juris` case-law searches (not needed for `lois` or `outils`).
+> **In English:** Open-source (`Apache-2.0`) plugin for **Québec civil and commercial litigation** *(excluding family and criminal law)* across **Claude** and **Gemini / Antigravity**. It bundles 10 litigation skills, 60 reference sheets, 6 stateless Goldfish review personas (`agents/`), 4 standard-library Python verification scripts, and 3 MCP connectors (`lois`, `juris`, `outils` — 38 tools). All three connectors (`lois`, `juris`, and `outils`) are available free of charge to active Barreau du Québec members via [`acces.poirierlavoie.ca`](https://acces.poirierlavoie.ca); a personal CanLII API key (BYOK) is optional at sign-up and required only for live `juris` case-law searches (not needed for `lois` or `outils`).
 
 ---
 
 ## Accès et mise en route en bref
 
-- **Trois connecteurs spécialisés (`lois`, `juris`, `outils`) accessibles via [`acces.poirierlavoie.ca`](https://acces.poirierlavoie.ca) :** tous trois sont réservés gratuitement aux membres actifs en règle du Barreau du Québec (une seule demande sur [`acces.poirierlavoie.ca/demande`](https://acces.poirierlavoie.ca/demande)). **Aucune clé API CanLII n'est requise pour `lois` ni pour `outils`** (calculs de délais C.p.c., intérêts art. 1619 C.c.Q. incluant taux préférentiel BDC + marge, greffes/palais de justice, registres REQ/Corporations Canada/GLEIF, adresses RQA, terminologie bijuridique, taux BdC `taux_boc_rates`, IPC `indice_ipc`, barèmes/loyers `loyer_tal`) ; la clé CanLII personnelle (gratuite sur [`canlii.org`](https://www.canlii.org/fr/info/api.html)) est facultative à l'inscription et exigée uniquement pour les recherches de jurisprudence (`juris`). Aucune recherche ni requête n'est journalisée.
+- **Trois connecteurs spécialisés (`lois`, `juris`, `outils`) accessibles via [`acces.poirierlavoie.ca`](https://acces.poirierlavoie.ca) :** tous trois sont réservés gratuitement aux membres actifs en règle du Barreau du Québec (une seule demande sur [`acces.poirierlavoie.ca/demande`](https://acces.poirierlavoie.ca/demande)). **Aucune clé API CanLII n'est requise pour `lois` ni pour `outils`** (taxonomie des recours et prescriptions `prescription_recours`, calculs de délais C.p.c., intérêts art. 1619 C.c.Q. incluant taux préférentiel BDC + marge, greffes/palais de justice, registres REQ/Corporations Canada/GLEIF, adresses RQA, terminologie bijuridique, taux BdC `taux_boc_rates`, IPC `indice_ipc`, barèmes/loyers `loyer_tal`) ; la clé CanLII personnelle (gratuite sur [`canlii.org`](https://www.canlii.org/fr/info/api.html)) est facultative à l'inscription et exigée uniquement pour les recherches de jurisprudence (`juris`). Aucune recherche ni requête n'est journalisée.
 - **Installation et autorisation :** installez le greffon selon votre application ([Installation par plateforme](#installation-par-plateforme)), puis autorisez `lois`, `juris` et `outils` en vous connectant dans votre navigateur (connexion OAuth 2.1 sur `/mcp/oauth`, portée universelle `"tous"`, rétrocompatible `"les_deux"`, ou portées dédiées `legislation`, `jurisprudence`, `outils`, sans secret à copier dans vos fichiers).
 - **Fourches autonomes *(auto-hébergement)* :** chaque dépôt de connecteur (`MCP-Legislation`, `MCP-Jurisprudence`, `MCP-Outils`) inclut ses schémas SQL, son jeu de données ou pipeline et un repli autonome par secret statique sans `DB_IDENTITE` — voir la section d'auto-hébergement du `README.md` de chaque connecteur.
 
@@ -31,7 +31,7 @@ Le greffon réunit quatre couches complémentaires :
 
 ---
 
-## Fonctionnement et garanties (`v3.5.0`)
+## Fonctionnement et garanties (`v3.6.0`)
 
 1. **Guides de phase et services spécialisés :**
    - **5 orchestrateurs de phase (`phase-*`) :** portent uniquement les listes de contrôle, les étapes, les étapes de contrôle obligatoires (portes), le suivi de l'état du dossier (`etat-dossier/<phase>.md`, ou bloc Markdown directement dans la réponse lorsqu'aucun disque local n'est inscriptible) et les renvois vérifiés vers les services.
@@ -84,7 +84,7 @@ Le greffon réunit quatre couches complémentaires :
 
 ---
 
-## Les 3 connecteurs MCP et les 37 outils
+## Les 3 connecteurs MCP et les 38 outils
 
 | Clé serveur | Adresses de connexion | Authentification et politique | Dépôt serveur |
 |---|---|---|---|
@@ -94,9 +94,9 @@ Le greffon réunit quatre couches complémentaires :
 
 > La configuration du greffon (`.mcp.json`, `mcp_config.json`, `gemini-extension.json`) relie par défaut les **trois** connecteurs (`lois`, `juris` et `outils`) à `/mcp/oauth` sans variable d'environnement ni secret à copier dans vos fichiers. Les manifestes propres à chaque plateforme (`.antigravity-plugin/plugin.json` pour Antigravity, `.claude-plugin/plugin.json` pour Claude) coexistent sans conflit. L'accès direct `/mcp` demeure disponible pour les scripts, l'intégration continue et Gemini API Deep Research. Aucun secret n'est stocké dans le dépôt, et tous les noms d'outils respectent le plafond de 64 caractères.
 
-### Catalogue exact des 37 outils (`v3.5.0`)
+### Catalogue exact des 38 outils (`v3.6.0`)
 
-| Serveur (`lois`, 10 outils) | Serveur (`juris`, 12 outils) | Serveur (`outils`, 15 outils) |
+| Serveur (`lois`, 10 outils) | Serveur (`juris`, 12 outils) | Serveur (`outils`, 16 outils) |
 |---|---|---|
 | `list_laws` | `verify_citations` | `calendrier_holidays` |
 | `list_subjects` | `find_case` | `calendrier_deadlines` |
@@ -113,6 +113,7 @@ Le greffon réunit quatre couches complémentaires :
 | — | — | `taux_boc_rates` |
 | — | — | `indice_ipc` |
 | — | — | `loyer_tal` |
+| — | — | `prescription_recours` |
 
 ---
 
@@ -192,7 +193,7 @@ gemini extensions install https://github.com/jpoirierlavoie/droit-civil-quebecoi
 
 ## Modes Deep Research (`Claude Research` & `Gemini Deep Research`)
 
-Les 37 outils des trois serveurs (`lois`, `juris`, `outils`) sont compatibles nativement sans façade supplémentaire avec **Claude Research** et **Gemini Deep Research** (`deep-research-preview-04-2026`, `deep-research-max-preview-04-2026`), avec plafonds de requêtes par minute dédiés aux rafales multi-agents (`300/min` `lois` et `outils`, `180/min` `juris`) et quotas journaliers UTC (`3 000` `local`, `200` `sortant`, `150` `semantique`) :
+Les 38 outils des trois serveurs (`lois`, `juris`, `outils`) sont compatibles nativement sans façade supplémentaire avec **Claude Research** et **Gemini Deep Research** (`deep-research-preview-04-2026`, `deep-research-max-preview-04-2026`), avec plafonds de requêtes par minute dédiés aux rafales multi-agents (`300/min` `lois` et `outils`, `180/min` `juris`) et quotas journaliers UTC (`3 000` `local`, `200` `sortant`, `150` `semantique`) :
 
 - **Claude Research (`claude.ai`) :** activer les 3 connecteurs (OAuth sur `/mcp/oauth` ou `?key=` sur `/mcp`), régler les outils en lecture seule sur *Always allow*, charger `skills/`, puis **anonymiser strictement toute question** avant de lancer la boucle (la recherche web ouverte est active par défaut).
 - **Gemini API Deep Research (`google-genai` / `gemini-api` CLI) :** déclarer les 3 serveurs en `"type": "mcp_server"` sur `/mcp` avec `"Authorization": "Bearer ..."` pour `lois`, `juris` et `outils`. Comme `background=True` exige `store=True`, **ne soumettre que des questions juridiques anonymisées** et **préfixer la requête** avec le préambule `SAFETY-KERNEL` v3 ci-dessous (les fichiers `skills/` n'étant pas chargés automatiquement dans l'agent API) :
@@ -221,7 +222,7 @@ QUESTION JURIDIQUE ANONYMISÉE :
 
 ## État de maturité et contribution ouverte
 
-L'ensemble du corpus `v3.5.0` (**10 compétences**, **60 feuilles de référence**, **6 personas de contre-épreuve `agents/`**, noyau `SAFETY-KERNEL`, **37 outils MCP** OAuth 2.1/BYOK et **4 scripts Python stdlib**) est rédigé, revu au regard de la pratique civiliste québécoise et conforme au contrôle de publication `python verifier.py --release` (`0` marqueur `[FICHE À RÉDIGER]` ou `[NON VALIDÉ PAR LA PRATIQUE]`, `122` scénarios d'évaluation). Les retours d'expérience de praticiennes et praticiens pour affiner les feuilles existantes ou signaler une évolution législative ou jurisprudentielle demeurent les bienvenus.
+L'ensemble du corpus `v3.6.0` (**10 compétences**, **60 feuilles de référence**, **6 personas de contre-épreuve `agents/`**, noyau `SAFETY-KERNEL`, **38 outils MCP** OAuth 2.1/BYOK et **4 scripts Python stdlib**) est rédigé, revu au regard de la pratique civiliste québécoise et conforme au contrôle de publication `python verifier.py --release` (`0` marqueur `[FICHE À RÉDIGER]` ou `[NON VALIDÉ PAR LA PRATIQUE]`, `124` scénarios d'évaluation). Les retours d'expérience de praticiennes et praticiens pour affiner les feuilles existantes ou signaler une évolution législative ou jurisprudentielle demeurent les bienvenus.
 
 - **Contribuer (juristes et développeurs) :** consulter [`CONTRIBUTING.md`](CONTRIBUTING.md) et le [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 - **Historique des versions :** consulter [`CHANGELOG.md`](CHANGELOG.md).
@@ -237,7 +238,7 @@ Prérequis : **Python `>= 3.10`** (bibliothèque standard uniquement, aucune dé
 PYTHONUTF8=1 python3 verifier.py                                  # Contrôle statique strict (muet, code 0)
 PYTHONUTF8=1 python3 verifier.py --stats                          # Bilan des 10 compétences, descriptions et chargements
 PYTHONUTF8=1 python3 verifier.py --release                        # Contrôle publication (zéro marqueur brouillon + couverture complète)
-PYTHONUTF8=1 python3 evals/executer_evals.py --auto-test          # Validation des 122 scénarios, 4 scripts locaux et test_verifier.py
+PYTHONUTF8=1 python3 evals/executer_evals.py --auto-test          # Validation des 124 scénarios, 4 scripts locaux et test_verifier.py
 PYTHONUTF8=1 python3 -m unittest evals/test_verifier.py -v        # Tests unitaires sur fixtures du vérificateur v3
 PYTHONUTF8=1 python3 verifier_tout.py --mode mock                 # Suite E2E multi-paliers locale
 PYTHONUTF8=1 python3 scripts/empaqueter_plugin_claude.py          # Validation à sec du paquet Claude Directory (sans scripts .py)

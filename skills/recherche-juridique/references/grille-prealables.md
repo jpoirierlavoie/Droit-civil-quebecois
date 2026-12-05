@@ -1,6 +1,13 @@
 # Grille des préalables et ancrages d'appel
 
-Carte opérationnelle des neuf verrous préalables. **Ne jamais réciter les textes ci-dessous :** appeler en un lot `lois.get_articles` sur les identifiants indiqués avant toute affirmation juridique au Palier 2 ou 3.
+Carte opérationnelle des neuf verrous préalables. Appuyer le triage initial sur `outils.prescription_recours` (boussole indicative sur 20 catégories et 142 recours nommés), puis **toujours lire la source officielle — ne jamais réciter les résumés de `prescription_recours` ni les textes ci-dessous :** appeler en un lot `lois.get_articles` sur les identifiants `pistes_lois` retournés et les vecteurs ci-après avant toute affirmation juridique au Palier 2 ou 3.
+
+## 0. Triage initial par taxonomie des recours (`outils.prescription_recours`)
+
+* **Interrogation anonymisée :** soumettre un `code` (`REC`..`APP`, p. ex. `CON-07`), une `query` abstraite FR/EN ou `delai_type` (`"decheance"`, `"avis_prealable"`), sans aucun nom de client ni fait identifiant.
+* **Vérification législative obligatoire (`RECOURS_INDICATIF_VERIFIER_LOIS` / `RECOURS_DECHEANCE_OU_AVIS_PREALABLE`) :** charger les articles et silos (`pistes_lois[].law`, `pistes_lois[].domain`, `articles`) directement dans `lois.get_articles` (et ouvrir `domains` dans `lois.find_relevant` / `search_text`).
+* **Hors corpus et hors périmètre civil :** si `hors_corpus_lois` est non vide (`RECOURS_LOI_HORS_CORPUS_MCP_LOIS`), signaler l'absence au corpus `lois` et demander le texte officiel ; si `hors_perimetre_litige_civil=true` (`FAM-01`..`07`, `APP-06`, `APP-07` — tandis que `FAM-08` *conjoints de fait — enrichissement injustifié* demeure civil), refuser l'avis de fond familial ou pénal tout en signalant les délais critiques dans toute lettre de non-engagement ou d'orientation.
+* **Calcul d'échéance :** une fois le point de départ factuel confirmé et la règle lue via `lois`, calculer les dates via `outils.calendrier_deadlines` selon `regimes_calendrier_suggere` (`qc_prescription`, `qc_cpc`, `qc_li`, `ca_li`) ou `calcul_delai.py` (`gestion-du-mandat`).
 
 ## 1. Grille en neuf temps selon le palier
 

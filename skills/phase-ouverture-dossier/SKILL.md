@@ -55,8 +55,8 @@ Orchestre la prise en charge initiale du dossier, du contrôle de conflit jusqu'
 * **Porte :** Chaque pièce remise inventoriée, classée selon son niveau de confidentialité et protégée contre la perte ou l'écrasement.
 
 ### Étape 4 — Triage d'urgence et d'assignation déjà reçue (prescription, déchéance, réponse, péril)
-* **Objectif :** Repérer immédiatement toute échéance fatale (prescription, déchéance, avis préalable), un besoin de mesure conservatoire urgente, **ou un délai de réponse courant déjà sur une demande introductive signifiée**.
-* **Livrable :** Grille des préalables et calcul immédiat des délais critiques.
+* **Objectif :** Repérer immédiatement toute échéance fatale (prescription, déchéance, avis préalable) à l'aide de `outils.prescription_recours` (toujours confirmé ensuite par `lois.get_articles` et chiffré via `outils.calendrier_deadlines`), un besoin de mesure conservatoire urgente, **ou un délai de réponse courant déjà sur une demande introductive signifiée**.
+* **Livrable :** Grille des préalables et calcul immédiat des délais critiques (incluant le repérage de `hors_perimetre_litige_civil` si une demande relève plutôt du droit familial ou pénal, hors `FAM-08`).
 * **Porte :** **BLOQUANTE sur urgence ou assignation reçue** — si une prescription, déchéance, mesure provisoire ou échéance de réponse presse, basculer immédiatement vers la branche appropriée (`urgence` ou `defendeur`) de `phase-introduction-reponse`.
 
 ### Étape 5 — Recherche juridique préliminaire (et précédents internes)
@@ -101,7 +101,7 @@ Orchestre la prise en charge initiale du dossier, du contrôle de conflit jusqu'
 
 ## Branches
 
-* **Consultation exploratoire ou mandat refusé (sans suite) :** s'arrêter à l'Étape 1/4/6 selon le cas, émettre par écrit une **lettre de non-engagement** (`corr-client` + `controle-correspondance`) confirmant l'absence de représentation et rappelant l'existence de délais de rigueur/prescription, puis clore l'état de phase.
+* **Consultation exploratoire ou mandat refusé (sans suite) :** s'arrêter à l'Étape 1/4/6 selon le cas (notamment si `outils.prescription_recours` signale `hors_perimetre_litige_civil=true`), émettre par écrit une **lettre de non-engagement** (`corr-client` + `controle-correspondance`) confirmant l'absence de représentation et rappelant l'existence de délais de rigueur/prescription sans donner d'avis de fond familial ou pénal, puis clore l'état de phase.
 * **Urgence immédiate ou client déjà assigné :** dès la Porte 4, clôturer l'ouverture minimale et basculer immédiatement vers `phase-introduction-reponse` (branche `urgence` ou `defendeur`).
 
 ## Contrôle de sortie de phase

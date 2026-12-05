@@ -2,6 +2,15 @@
 
 Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et [Semantic Versioning](https://semver.org/).
 
+## [3.6.0] — 2026-12-04
+
+### Ajouté
+- **Intégration de `outils.prescription_recours` (`MCP-Outils` `v3.1.0` — 16 outils sur 7 familles, 38 outils MCP au total) :**
+  - Routage et garde-fous d'orientation dans `skills/recherche-juridique` (`SKILL.md`, `references/grille-prealables.md`, `references/recherche-legislative.md`), `skills/phase-ouverture-dossier/SKILL.md`, `skills/redaction-juridique/references/acte-demande-introductive.md` et les personas `agents/avocat-adverse.md` et `agents/avocat-conseil.md` : repérage indicatif sur 20 catégories et 142 recours nommés avec lecture obligatoire des articles ciblés (`pistes_lois` + silos) dans `lois`, détection des textes hors corpus (`hors_corpus_lois`), signalement des dossiers hors périmètre civil (`hors_perimetre_litige_civil`) et enchaînement vers `outils.calendrier_deadlines`.
+  - Mise à jour de `verifier.py`, `scripts/regenerer_cache_mcp.py`, `verifier_tout.py` (serveur simulé, sondes négatives `T2.4.16`, validation de cache `T3.2.3`/`T3.2.4` et nouveau contrat E2E `T3.3.9`), `evals/scenarios.json` (`RJ-13`, `PH1-05` — 124 scénarios), `README.md`, `NOTICE`, `SECURITY.md`, `AGENTS.md`/`CLAUDE.md`/`GEMINI.md` et alignement semver `3.6.0` sur les 6 manifestes.
+
+---
+
 ## [3.5.0] — 2026-11-27
 
 ### Retiré
