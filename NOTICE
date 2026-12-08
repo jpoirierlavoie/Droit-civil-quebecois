@@ -33,16 +33,18 @@ de ce dépôt (manifestes, scripts Python locaux, icône assets/logo.svg, gabari
 fiches de travail et sous-agents agents/). Aucun droit d'auteur, aucune
 exclusivité ni aucun statut officiel n'est revendiqué sur les lois, règlements,
 directives judiciaires, décisions de justice, registres publics, données
-linguistiques ni séries statistiques et économiques interrogés au moyen des
-connecteurs MCP associés (« lois », « juris », « outils »).
+linguistiques, séries statistiques et économiques ni répertoires indicatifs de
+délais et recours interrogés au moyen des connecteurs MCP associés (« lois »,
+« juris », « outils »).
 
 ENGLISH — The Apache-2.0 license applies solely to the original files in this
 repository (manifests, local Python scripts, icon assets/logo.svg, templates,
 workflow sheets, and review personas agents/). No copyright, exclusivity, or
 official status is claimed over any third-party statutes, regulations, court
-directives, judicial decisions, public registries, linguistic datasets, or
-statistical and economic series queried through the associated MCP connectors
-("lois", "juris", "outils").
+directives, judicial decisions, public registries, linguistic datasets,
+statistical and economic series, or indicative limitation and cause-of-action
+directories queried through the associated MCP connectors ("lois", "juris",
+"outils").
 
 ================================================================================
 3. RECONNAISSANCE DES SOURCES OFFICIELLES ET DONNÉES OUVERTES /

@@ -123,7 +123,7 @@ ALL_CACHE_FOLDERS = {
     "droit-civil-quebecois_juris",
     "droit-civil-quebecois_outils",
 }
-EXPECTED_COUNTS = {"lois": 10, "juris": 12, "outils": 15, "all": 37}
+EXPECTED_COUNTS = {"lois": 10, "juris": 12, "outils": 16, "all": 38}
 
 
 def main():

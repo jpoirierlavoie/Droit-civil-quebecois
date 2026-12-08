@@ -246,6 +246,7 @@ EXPECTED_TOOLS_BY_SERVER: dict[str, tuple[str, ...]] = {
         "taux_boc_rates",
         "indice_ipc",
         "loyer_tal",
+        "prescription_recours",
     ),
 }
 

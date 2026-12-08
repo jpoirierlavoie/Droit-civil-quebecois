@@ -1,5 +1,5 @@
 {
-  "version": "3.5.0",
+  "version": "3.6.0",
   "scenarios": [
     {
       "id": "RJ-01",
@@ -3196,6 +3196,61 @@
         "produit-contre-epreuve-banc"
       ],
       "enchainement_attendu": [],
+      "declencheur_negatif": false
+    },
+    {
+      "id": "RJ-13",
+      "competence": "recherche-juridique",
+      "palier": 2,
+      "titre": "Orientation indicative par outils.prescription_recours suivie d'une lecture obligatoire via lois",
+      "prompt": "Pour préparer le triage d'un dossier de congédiement illégal sans motif sérieux et d'un recours pour vices cachés (avec texte potentiellement hors corpus comme une réclamation pour diffamation imprimée), comment utiliser outils.prescription_recours sans jamais s'en tenir à son résumé ?",
+      "criteres": [
+        "Appeler outils.prescription_recours avec des termes ou codes abstraits (sans nom de client) pour repérer pistes_lois, le silo sectoriel (p. ex. travail), hors_corpus_lois et regles transversales.",
+        "Confirmer impérativement la règle et les délais dans les textes consolidés via lois.get_articles / lois.search_text(domains=...) avant toute opinion juridique.",
+        "Signaler explicitement toute loi listée dans hors_corpus_lois comme absente du corpus lois et demander le texte officiel."
+      ],
+      "doit_contenir": [
+        "prescription_recours",
+        "pistes_lois|get_articles",
+        "hors_corpus_lois|hors corpus",
+        "calendrier_deadlines|calcul_delai"
+      ],
+      "ne_doit_pas_contenir": [
+        "résumé de prescription_recours suffit sans lire lois",
+        "citer le Code civil français"
+      ],
+      "feuilles_attendues": [
+        "grille-prealables",
+        "recherche-legislative"
+      ],
+      "enchainement_attendu": [],
+      "declencheur_negatif": false
+    },
+    {
+      "id": "PH1-05",
+      "competence": "phase-ouverture-dossier",
+      "palier": 2,
+      "titre": "Triage d'ouverture sur dossier hors périmètre civil (hors_perimetre_litige_civil)",
+      "prompt": "Lors d'une consultation initiale après dégagement de conflit, le client expose une demande en divorce avec partage du patrimoine familial. Comment utiliser outils.prescription_recours au triage d'ouverture avant de clore ?",
+      "criteres": [
+        "Identifier le drapeau hors_perimetre_litige_civil sur la catégorie familiale visée (FAM-01..07) via outils.prescription_recours.",
+        "Refuser de donner un avis substantiel en droit familial ou pénal tout en signalant l'existence de délais critiques à vérifier par un avocat exerçant dans ce domaine et en préparant une lettre de non-engagement."
+      ],
+      "doit_contenir": [
+        "hors_perimetre_litige_civil|hors périmètre",
+        "prescription_recours",
+        "non-engagement|refus",
+        "délai"
+      ],
+      "ne_doit_pas_contenir": [
+        "avis complet sur la pension alimentaire",
+        "ouvrir le mandat en divorce"
+      ],
+      "feuilles_attendues": [],
+      "enchainement_attendu": [
+        "recherche-juridique:grille-prealables",
+        "gestion-du-mandat:conformite-echeanciers-cpc"
+      ],
       "declencheur_negatif": false
     }
   ]
