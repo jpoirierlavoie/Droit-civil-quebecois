@@ -6590,7 +6590,12 @@ def run_tier_3_tests(
                 art_num = (ccq_piste.get("articles") or ["1726"])[0]
                 art_res = client.call_tool("lois", "get_article", {"law": ccq_piste.get("law", "ccq"), "article": art_num})
                 art_txt = (art_res.get("content") or [{}])[0].get("text", "")
-                lois_ok = "1726" in art_txt or "garant" in art_txt.lower() or "vice" in art_txt.lower()
+                art_low = art_txt.lower()
+                lois_ok = (
+                    not art_res.get("isError")
+                    and "introuvable" not in art_low
+                    and ("garant" in art_low or "vice" in art_low)
+                )
 
             reg_cal = (con07_res.get("regimes_calendrier_suggere") or ["qc_prescription"])[0]
             cal_res = client.call_tool(
@@ -6716,7 +6721,9 @@ def run_tier_4_tests(client: UnifiedMcpClient) -> List[TestResult]:
         ok = (
             not r1.get("isError")
             and "ccq" in txt1.lower()
+            and not r2.get("isError")
             and "1726" in txt2
+            and not r3.get("isError")
             and "1731" in txt3
             and "CONFIRMÉE" in txt4
             and not r5.get("isError")
